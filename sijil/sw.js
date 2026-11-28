@@ -1,5 +1,5 @@
 // سجل تماريني — service worker: يعمل التطبيق دون اتصال، والبيانات تُزامن من الصفحة نفسها
-const V = 'sijil-v2.0.0';
+const V = 'sijil-v2.0.1';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
 
