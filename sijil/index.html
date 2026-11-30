@@ -186,6 +186,7 @@ svg .lab{fill:var(--ink);font-weight:600;font-size:14px}
 .sync.off i{background:var(--mute)}
 .sync.spin i{animation:blink 1s ease-in-out infinite}
 @keyframes blink{50%{opacity:.25}}
+.auth[hidden]{display:none!important}
 .auth{max-width:440px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 48px) 20px 40px;min-height:100%;display:flex;flex-direction:column}
 .auth .logo{width:76px;height:76px;border-radius:20px;background:var(--hero);display:grid;place-items:center;margin-bottom:22px}
 .auth .logo svg{width:46px;height:46px}
@@ -206,6 +207,31 @@ body.out .tabs,body.out .app{display:none}
 @media(max-width:380px){.sh-bar h2{display:none}}
 .auth input.lnk{font-size:15px}
 .auth .mb{margin-top:0}
+
+.tabs{grid-template-columns:repeat(4,1fr)}
+.mnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+.mnav h2{margin:0;font-size:22px;font-weight:600}
+.mnav .icon{font-size:26px;line-height:1}.mnav .icon[disabled]{opacity:.3}
+.bal{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:9px}
+.bal li{display:grid;grid-template-columns:7.6em minmax(0,1fr) 2em;align-items:center;gap:10px;font-size:15px}
+.bal i{display:block;height:12px;border-radius:6px;background:var(--card2);overflow:hidden}
+.bal i b{display:block;height:100%;border-radius:6px;background:color-mix(in srgb,var(--ink) 55%,transparent)}
+.bal em{font-style:normal;font-weight:600;text-align:left;font-variant-numeric:tabular-nums}
+.bal li.low span,.bal li.low em{color:var(--acc)}.bal li.low i b{background:var(--acc)}
+.mscroll{overflow-x:auto;background:var(--card);border-radius:18px;-webkit-overflow-scrolling:touch}
+.mt{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
+.mt th,.mt td{height:38px;min-width:30px;padding:0;text-align:center;border-bottom:1px solid var(--line)}
+.mt thead th{height:46px;font-weight:600;line-height:1.1;color:var(--ink)}
+.mt thead th small{display:block;font-size:11px;font-weight:400;color:var(--mute)}
+.mt thead th.fr{color:var(--mute)}
+.mt .td{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.mt tbody th,.mt .nmh{position:sticky;right:0;z-index:1;background:var(--card);text-align:start;padding:0 12px 0 10px;white-space:nowrap;font-weight:600;font-size:14px;min-width:7.5em;max-width:10em;overflow:hidden;text-overflow:ellipsis;box-shadow:-1px 0 0 var(--line)}
+.mt th.sub{font-weight:400;color:var(--mute);padding-inline-start:22px}
+.mt .tot{position:sticky;left:0;z-index:1;background:var(--card);font-weight:700;font-size:15px;min-width:52px;box-shadow:1px 0 0 var(--line)}
+.mt tr.g td,.mt tr.g th{background-image:linear-gradient(color-mix(in srgb,var(--ink) 4%,transparent),color-mix(in srgb,var(--ink) 4%,transparent))}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--ink);display:inline-block;vertical-align:middle;padding:0}
+.dot.gd{background:var(--acc)}.dot.cd{background:var(--ok)}
+.dot::after{content:"";display:block;margin:-10px;width:34px;height:34px}
 </style>
 </head>
 <body>
@@ -222,6 +248,7 @@ body.out .tabs,body.out .app{display:none}
 </div>
 <nav class="tabs" aria-label="الأقسام">
   <button data-act="tab" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg>الرئيسية</button>
+  <button data-act="tab" data-v="month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r="1" fill="currentColor"/><circle cx="12" cy="14.5" r="1" fill="currentColor"/></svg>الشهر</button>
   <button data-act="tab" data-v="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></svg>السجل</button>
   <button data-act="tab" data-v="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M5 15l4.5-4.5 3.5 3L19 7"/><path d="M15 7h4v4"/></svg>التطور</button>
 </nav>
@@ -268,7 +295,10 @@ const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
 
 /* ---------- supabase ---------- */
 let sb=null;
-try{sb=window.supabase?.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'sijil-auth'}})||null}catch(e){sb=null}
+let lockChain=Promise.resolve();
+const pageLock=(name,timeout,fn)=>{const r=lockChain.then(()=>fn());lockChain=r.catch(()=>{});return r};
+try{sb=window.supabase?.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'sijil-auth',lock:pageLock}})||null}catch(e){sb=null}
+try{navigator.storage?.persist?.()}catch(e){}
 
 /* ---------- local store (per user) ---------- */
 let S=null,storeOK=true;
@@ -314,7 +344,8 @@ const lastEll=()=>{const e=ellSeries();return e[e.length-1]};
 const pending=()=>S?S.sessions.filter(s=>s.dirty).length+(S.profileDirty?1:0):0;
 
 /* ---------- sync ---------- */
-let syncing=false,again=false,syncErr='',needLogin=false,syncTimer=null;
+let syncing=false,again=false,syncErr='',syncDetail='',needLogin=false,syncTimer=null,retryTimer=null;
+const tsMs=s=>{if(!s)return NaN;const x=String(s).replace(' ','T').replace(/(\.\d{3})\d+/,'$1').replace(/([+-]\d\d)$/,'$1:00');return Date.parse(x)};
 const online=()=>navigator.onLine!==false;
 function scheduleSync(ms=700){clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms)}
 const toRow=s=>({user_id:S.uid,id:s.id,date:s.date,items:s.items,created:s.created,updated:s.updated,deleted:!!s.deleted});
@@ -332,10 +363,12 @@ async function sync(){
   if(syncing){again=true;return}
   if(!sb){syncErr='تعذّر تحميل مكتبة الاتصال';renderSync();return}
   if(!online()){renderSync();return}
-  syncing=true;syncErr='';renderSync();
+  syncing=true;syncErr='';clearTimeout(retryTimer);renderSync();
   const me=S;
   try{
-    const {data:{session}}=await sb.auth.getSession();
+    const gs=await sb.auth.getSession();
+    if(gs.error&&!gs.data?.session)throw gs.error;
+    const session=gs.data?.session;
     if(!session){needLogin=true;throw new Error('login')}
     needLogin=false;
     if(session.user.id!==me.uid)throw new Error('user');
@@ -366,22 +399,23 @@ async function sync(){
       if(me.exUpdated===stamp)me.profileDirty=false;
     }
     // 3) pull everything changed since last pull (small overlap, merge is idempotent)
-    const since=me.cursor?new Date(Date.parse(me.cursor)-5000).toISOString():null;
+    const cm=tsMs(me.cursor),since=isFinite(cm)?new Date(cm-5000).toISOString():null;
     let from=0,maxC=me.cursor;
     for(;;){
       let q=sb.from('sessions').select('*').order('synced_at',{ascending:true});
       if(since)q=q.gt('synced_at',since);
       const r=await q.range(from,from+999);
       if(r.error)throw r.error;
-      for(const row of r.data){mergeRow(row);if(!maxC||row.synced_at>maxC)maxC=row.synced_at}
+      for(const row of r.data){mergeRow(row);const rm=tsMs(row.synced_at);if(isFinite(rm)&&(!isFinite(tsMs(maxC))||rm>tsMs(maxC)))maxC=new Date(rm).toISOString()}
       if(r.data.length<1000)break;from+=1000;
     }
     me.cursor=maxC;
     if(me.seedChecked){const p=await sb.from('profiles').select('*').eq('user_id',me.uid).maybeSingle();if(!p.error&&p.data)mergeEx(p.data)}
-    me.lastSync=Date.now();
+    me.lastSync=Date.now();syncDetail='';
     if(S===me){saveLocal();render();if(ui.open&&!document.activeElement?.matches?.('input'))renderEditor()}
   }catch(e){
-    const m=String(e?.message||e);
+    const m=String(e?.message||e);syncDetail=[e?.code,e?.message||String(e),e?.details,e?.hint].filter(Boolean).join(' — ').slice(0,300);
+    if(m!=='login')retryTimer=setTimeout(()=>sync(),15000);
     syncErr=m==='login'?'سجّل الدخول لإكمال المزامنة':m==='user'?'الحساب المسجل مختلف عن بيانات هذا الجهاز':/fetch|network|Load failed/i.test(m)?'':'تعذّرت المزامنة';
     if(S===me)saveLocal();
   }finally{
@@ -398,7 +432,7 @@ function mergeEx(p){
 }
 
 /* ---------- ui ---------- */
-const ui={tab:'home',open:null,drafts:{},grp:'chest',pk:null,prog:null,metric:'top',fresh:null};
+const ui={month:null,tab:'home',open:null,drafts:{},grp:'chest',pk:null,prog:null,metric:'top',fresh:null};
 function renderSync(){
   const b=$('#sync');if(!b||!S)return;
   const n=pending();let cls='',txt;
@@ -509,6 +543,48 @@ function renderProgress(){
   }else top='<div class="card empty">سجّل تمرينًا لتظهر رسوم التطور.</div>';
   $('#view').innerHTML=top+`<h3 class="sec">أيام التدريب أسبوعيًا</h3><div class="card"><p class="note" style="margin:0">آخر 8 أسابيع، يبدأ الأسبوع يوم السبت</p>
    <div class="bars">${weeks.map((w,i)=>`<div class="bar ${i===7?'cur':''}"><b>${w.n}</b><i style="height:${Math.max(3,w.n/7*100)}%"></i><span>${esc(FS.format(pd(w.k)))}</span></div>`).join('')}</div></div>`;
+}
+const WD=['ح','ن','ث','ر','خ','ج','س'];
+function renderMonth(){
+  const t0=today();if(!ui.month)ui.month=t0.slice(0,7);
+  const [y,m]=ui.month.split('-').map(Number),nd=new Date(y,m,0).getDate();
+  const grp={},ex={},card=new Map();
+  for(const g in GROUPS){grp[g]=new Map();ex[g]=new Map()}
+  for(const s of live()){
+    if(s.date.slice(0,7)!==ui.month)continue;const d=+s.date.slice(8);
+    for(const it of s.items){
+      if(it.type==='lift'&&it.sets.length){const g=GROUPS[it.group]?it.group:'chest';
+        if(!grp[g].has(d))grp[g].set(d,s.id);
+        if(!ex[g].has(it.name))ex[g].set(it.name,new Map());
+        const e=ex[g].get(it.name);if(!e.has(d))e.set(d,s.id)}
+      else if(it.type==='ell'&&it.min!=null&&!card.has(d))card.set(d,s.id);
+    }
+  }
+  const head=Array.from({length:nd},(_,i)=>{const d=i+1,k=`${ui.month}-${String(d).padStart(2,'0')}`,wd=pd(k).getDay();
+    return `<th class="${k===t0?'td':''} ${wd===5?'fr':''}" ${k===t0?'id="mtoday"':''}>${d}<small>${WD[wd]}</small></th>`}).join('');
+  const cells=(map,cls)=>Array.from({length:nd},(_,i)=>{const d=i+1,k=`${ui.month}-${String(d).padStart(2,'0')}`,sid=map.get(d);
+    return `<td class="${k===t0?'td':''}">${sid?`<button class="dot ${cls}" data-act="open" data-v="${esc(sid)}" aria-label="يوم ${d}"></button>`:''}</td>`}).join('');
+  const totals=Object.keys(GROUPS).map(g=>grp[g].size),mx=Math.max(1,...totals),mn=Math.min(...totals);
+  let rows='';
+  for(const g in GROUPS){
+    rows+=`<tr class="g"><th>${esc(GROUPS[g])}</th>${cells(grp[g],'gd')}<td class="tot">${grp[g].size}</td></tr>`;
+    for(const [n,mp] of [...ex[g]].sort((a,b)=>b[1].size-a[1].size))rows+=`<tr><th class="sub">${esc(n)}</th>${cells(mp,'')}<td class="tot">${mp.size}</td></tr>`;
+  }
+  rows+=`<tr class="g"><th>الأوبتيكال</th>${cells(card,'cd')}<td class="tot">${card.size}</td></tr>`;
+  const anyD=totals.some(Boolean)||card.size;
+  const low=Object.keys(GROUPS).filter((g,i)=>totals[i]===mn).map(g=>GROUPS[g]);
+  const bal=Object.keys(GROUPS).map((g,i)=>`<li class="${totals[i]===mn&&anyD?'low':''}"><span>${esc(GROUPS[g])}</span><i><b style="width:${totals[i]/mx*100}%"></b></i><em>${totals[i]}</em></li>`).join('');
+  const trained=new Set(live().filter(s=>real(s)&&s.date.slice(0,7)===ui.month).map(s=>s.date)).size;
+  $('#view').innerHTML=`
+  <div class="mnav"><button class="icon" data-act="mprev" aria-label="الشهر السابق">›</button><h2>${esc(FM.format(new Date(y,m-1,15)))}</h2><button class="icon" data-act="mnext" aria-label="الشهر التالي" ${ui.month>=t0.slice(0,7)?'disabled':''}>‹</button></div>
+  <div class="card"><p class="note" style="margin:0 0 4px">أيام تمرين كل عضلة هذا الشهر · ${esc(pl(trained,W_DAY))} تدريب إجمالًا</p>
+    <ul class="bal">${bal}</ul>
+    ${anyD?`<p class="note">${totals.every(x=>x===mn)?'متوازن: كل العضلات بالعدد نفسه من الأيام.':`الأقل: ${esc(low.join('، '))}. ابدأ بها في تمرينك القادم.`}</p>`:'<p class="note">لا تمارين مسجلة في هذا الشهر.</p>'}
+  </div>
+  <h3 class="sec">جدول الشهر</h3>
+  <div class="mscroll" id="mscroll"><table class="mt"><thead><tr><th class="nmh">التمرين</th>${head}<th class="tot">الأيام</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="note" style="margin:8px 4px 0">النقطة تعني أنك أديت التمرين ذلك اليوم. اضغطها لفتح الجلسة.</p>`;
+  const td=$('#mtoday');if(td)setTimeout(()=>td.scrollIntoView({block:'nearest',inline:'center'}),0);
 }
 function nice(x){if(!(x>0))return 1;const p=10**Math.floor(Math.log10(x)),q=x/p;return(q<1.5?1:q<3?2:q<7?5:10)*p}
 function drawChart(fig,ser,bars){
@@ -664,7 +740,7 @@ function openSettings(){
   const n=S.sessions.filter(real).length,p=pending();
   const st=!storeOK?'<b style="color:var(--bad)">● التخزين على الجهاز غير متاح</b> — صدّر نسخة احتياطية الآن.'
     :needLogin?'<b style="color:var(--bad)">● انتهت جلسة الدخول</b> — بياناتك محفوظة على الجهاز، سجّل الدخول لرفعها.'
-    :syncErr?`<b style="color:var(--bad)">● ${esc(syncErr)}</b> — التغييرات محفوظة على الجهاز وستُرفع لاحقًا.`
+    :syncErr?`<b style="color:var(--bad)">● ${esc(syncErr)}</b> — التغييرات محفوظة على الجهاز، وسأعيد المحاولة تلقائيًا.${syncDetail?`<br><small dir="ltr" style="display:block;text-align:left;font-size:13px;margin-top:6px;overflow-wrap:anywhere">${esc(syncDetail)}</small>`:''}`
     :!online()?`<b>● دون اتصال</b> — ${p?esc(pl(p,W_CH))+' محفوظة على الجهاز وستُرفع عند عودة الاتصال.':'كل شيء محفوظ.'}`
     :p?`<b>● ${esc(pl(p,W_CH))} بانتظار الرفع</b>`
     :S.lastSync?`<b style="color:var(--ok)">● متزامن مع السحابة</b> — آخر مزامنة ${esc(new Intl.DateTimeFormat('ar-u-nu-latn',{hour:'numeric',minute:'2-digit'}).format(S.lastSync))}`:'<b>● لم تكتمل المزامنة الأولى بعد</b>';
@@ -796,9 +872,9 @@ async function logout(){
 function render(){
   if(!S)return;
   document.querySelectorAll('.tabs button').forEach(b=>{if(b.dataset.v===ui.tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
-  $('#ttl').textContent=ui.tab==='history'?'السجل':ui.tab==='progress'?'التطور':'سجل تماريني';
+  $('#ttl').textContent=ui.tab==='history'?'السجل':ui.tab==='progress'?'التطور':ui.tab==='month'?'الشهر':'سجل تماريني';
   if(ui.tab!=='progress')progRO.disconnect();
-  ui.tab==='history'?renderHistory():ui.tab==='progress'?renderProgress():renderHome();
+  ui.tab==='history'?renderHistory():ui.tab==='progress'?renderProgress():ui.tab==='month'?renderMonth():renderHome();
   renderSync();
 }
 document.addEventListener('click',async e=>{
@@ -838,6 +914,7 @@ document.addEventListener('click',async e=>{
     if(r){const snap=JSON.stringify(S);s.deleted=true;closeSheet();
       commit(s,'حُذفت الجلسة',()=>{restore(snap,[s.id]);render()});render()}}
   else if(a==='prog'){ui.prog=v;renderProgress()}
+  else if(a==='mprev'||a==='mnext'){const [yy,mm]=ui.month.split('-').map(Number);const d=new Date(yy,mm-1+(a==='mnext'?1:-1),1);ui.month=iso(d).slice(0,7);renderMonth()}
   else if(a==='metric'){ui.metric=v;renderProgress()}
   else if(a==='settings')openSettings();
   else if(a==='sync-now'){await sync();openSettings()}
@@ -872,7 +949,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.matches('.stp input')){e.preventDefault();const id=e.target.dataset.item,s=sess(ui.open),it=s.items.find(i=>i.id===id);it.type==='ell'?saveEll(id):logSet(id)}
   if(e.key==='Escape'){if($('#modal').classList.contains('on'))return;if(ui.pk)closePk();else if(ui.open)closeSession()}
 });
-window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['home','history','progress'].includes(h)&&h!==ui.tab){ui.tab=h;render()}});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['home','month','history','progress'].includes(h)&&h!==ui.tab){ui.tab=h;render()}});
 window.addEventListener('online',()=>{renderSync();scheduleSync(100)});
 window.addEventListener('offline',renderSync);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S)scheduleSync(100)});
@@ -880,7 +957,7 @@ setInterval(()=>{if(S&&online()&&!syncing)sync()},60000);
 
 /* ---------- boot ---------- */
 (async()=>{
-  const h0=location.hash.slice(1);if(['history','progress'].includes(h0))ui.tab=h0;
+  const h0=location.hash.slice(1);if(['month','history','progress'].includes(h0))ui.tab=h0;
   if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('./sw.js')}catch(e){}}
   if(!sb){
     const u=lsGet('sijil-last-uid');
