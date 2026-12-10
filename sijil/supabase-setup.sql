@@ -54,3 +54,8 @@ create policy "own profile" on public.profiles for all to authenticated
 
 revoke all on public.sessions, public.profiles from anon;
 grant select, insert, update, delete on public.sessions, public.profiles to authenticated;
+
+-- إبقاء المشروع نشطًا: دالة بسيطة يستدعيها GitHub كل 3 أيام (لا تقرأ أي بيانات)
+create or replace function public.keepalive() returns integer
+language sql stable set search_path = '' as $$ select 1 $$;
+grant execute on function public.keepalive() to anon, authenticated;
