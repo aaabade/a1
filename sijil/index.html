@@ -218,20 +218,29 @@ body.out .tabs,body.out .app{display:none}
 .bal i b{display:block;height:100%;border-radius:6px;background:color-mix(in srgb,var(--ink) 55%,transparent)}
 .bal em{font-style:normal;font-weight:600;text-align:left;font-variant-numeric:tabular-nums}
 .bal li.low span,.bal li.low em{color:var(--acc)}.bal li.low i b{background:var(--acc)}
-.mscroll{overflow-x:auto;background:var(--card);border-radius:18px;-webkit-overflow-scrolling:touch}
-.mt{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
-.mt th,.mt td{height:38px;min-width:30px;padding:0;text-align:center;border-bottom:1px solid var(--line)}
-.mt thead th{height:46px;font-weight:600;line-height:1.1;color:var(--ink)}
-.mt thead th small{display:block;font-size:11px;font-weight:400;color:var(--mute)}
-.mt thead th.fr{color:var(--mute)}
-.mt .td{background:color-mix(in srgb,var(--acc) 10%,transparent)}
-.mt tbody th,.mt .nmh{position:sticky;right:0;z-index:1;background:var(--card);text-align:start;padding:0 12px 0 10px;white-space:nowrap;font-weight:600;font-size:14px;min-width:7.5em;max-width:10em;overflow:hidden;text-overflow:ellipsis;box-shadow:-1px 0 0 var(--line)}
-.mt th.sub{font-weight:400;color:var(--mute);padding-inline-start:22px}
-.mt .tot{position:sticky;left:0;z-index:1;background:var(--card);font-weight:700;font-size:15px;min-width:52px;box-shadow:1px 0 0 var(--line)}
-.mt tr.g td,.mt tr.g th{background-image:linear-gradient(color-mix(in srgb,var(--ink) 4%,transparent),color-mix(in srgb,var(--ink) 4%,transparent))}
+.mgrid{display:grid;grid-template-columns:auto minmax(0,1fr) auto;background:var(--card);border-radius:18px;overflow:hidden}
+.mgrid .r{height:38px;display:flex;align-items:center;border-bottom:1px solid var(--line);white-space:nowrap}
+.mgrid .r.h{height:48px;font-weight:600;font-size:13px}
+.mgrid .r.g{background:color-mix(in srgb,var(--ink) 4%,var(--card))}
+.mnames{border-inline-end:1px solid var(--line);max-width:44vw}
+.mnames .r{padding:0 12px 0 8px;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;display:block;line-height:38px}
+.mnames .r.h{line-height:48px}
+.mnames .r.sub{font-weight:400;color:var(--mute);padding-inline-start:22px}
+.mdays{overflow-x:auto;overscroll-behavior-x:contain}
+.mdays .r{width:max-content;min-width:100%}
+.mdays .c{flex:none;width:30px;height:100%;display:grid;place-items:center;font-size:13px}
+.mdays .r.h .c{align-content:center;gap:1px;line-height:1.1}
+.mdays .c small{display:block;font-size:11px;font-weight:400;color:var(--mute)}
+.mdays .c.fr{color:var(--mute)}
+.mdays .c.td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.mtot{border-inline-start:1px solid var(--line)}
+.mtot .r{justify-content:center;min-width:52px;font-weight:700;font-size:15px}
+.mtot .r.h{font-size:13px;font-weight:600}
 .dot{width:14px;height:14px;border-radius:50%;background:var(--ink);display:inline-block;vertical-align:middle;padding:0}
 .dot.gd{background:var(--acc)}.dot.cd{background:var(--ok)}
 .dot::after{content:"";display:block;margin:-10px;width:34px;height:34px}
+.set-sec .mb[disabled]{opacity:.45}
+.set-sec textarea#cptxt{direction:rtl;font:14px/1.5 inherit}
 </style>
 </head>
 <body>
@@ -508,11 +517,50 @@ function renderHome(){
   ${rows||e?`<h3 class="sec">ملخص التقدم <button data-act="tab" data-v="progress">التفاصيل</button></h3>
   <div class="card"><ul class="exl prog">${rows}${e?`<li><span class="nm">الأوبتيكال<br><span class="gp">آخر جلسة</span></span><span class="val">${f(e.min)} <small>د · مستوى ${f(e.level)}</small></span></li>`:''}</ul></div>`:''}`;
 }
+function logText(scope){
+  const cur=today().slice(0,7);
+  const list=sorted().filter(real).filter(s=>scope==='all'||s.date.slice(0,7)===cur).reverse();
+  const title=scope==='all'?'سجل تماريني — كل السجل':`سجل تماريني — ${FM.format(pd(cur+'-15'))}`;
+  if(!list.length)return{n:0,text:''};
+  let out=title+'\n',month='';
+  for(const s of list){
+    const m=FM.format(pd(s.date));
+    if(scope==='all'&&m!==month){out+=`\n━━ ${m} ━━\n`;month=m}
+    out+=`\n${FDY.format(pd(s.date))}\n`;
+    for(const it of s.items){
+      if(it.type==='lift'&&it.sets.length)out+=`• ${it.name} (${GROUPS[it.group]||''}): ${it.sets.map(x=>`${f(x.w)} كجم × ${x.r}`).join('، ')}\n`;
+      else if(it.type==='ell'&&it.min!=null)out+=`• الأوبتيكال: ${f(it.min)} دقيقة، مستوى ${f(it.level)}\n`;
+    }
+  }
+  const dates=new Set(list.map(s=>s.date)).size;
+  out+=`\nالمجموع: ${pl(list.length,W_SES)} في ${pl(dates,W_DAY)}\n`;
+  const gd={};for(const g in GROUPS)gd[g]=new Set();
+  for(const s of list)for(const it of s.items)if(it.type==='lift'&&it.sets.length&&gd[it.group])gd[it.group].add(s.date);
+  out+='أيام كل عضلة: '+Object.keys(GROUPS).map(g=>`${GROUPS[g]} ${gd[g].size}`).join('، ')+'\n';
+  return{n:list.length,text:out};
+}
+function openCopy(){
+  ui.pk='copy';
+  const cur=FM.format(pd(today().slice(0,7)+'-15')),a=logText('month'),b=logText('all');
+  openPk(`<h3>نسخ السجل</h3><div class="set-sec"><p>يُنسخ كنص تلصقه في الملاحظات أو واتساب.</p>
+  <button class="mb pri" data-act="copy-log" data-v="month" ${a.n?'':'disabled'}>الشهر الحالي · ${esc(cur)} (${esc(pl(a.n,W_SES))})</button>
+  <button class="mb" data-act="copy-log" data-v="all" ${b.n?'':'disabled'}>كل السجل (${esc(pl(b.n,W_SES))})</button>
+  <div id="cpbox"></div></div>`);
+}
+async function copyLog(scope){
+  const {text,n}=logText(scope);if(!n)return;
+  let ok=false;
+  try{await navigator.clipboard.writeText(text);ok=true}catch(e){}
+  if(!ok){try{const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;opacity:0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,text.length);ok=document.execCommand('copy');ta.remove()}catch(e){}}
+  if(ok){closePk();toast(`نُسخ ${pl(n,W_SES)}`);return}
+  $('#cpbox').innerHTML=`<p style="margin-top:8px">تعذّر النسخ التلقائي. حدّد النص وانسخه، أو شاركه:</p><textarea readonly id="cptxt"></textarea>${navigator.share?'<button class="mb" data-act="share-log">مشاركة</button>':''}`;
+  $('#cptxt').value=text;
+}
 function renderHistory(){
   const list=sorted().filter(real);
   if(!list.length){$('#view').innerHTML='<div class="card empty">لا توجد جلسات مسجلة بعد.</div>';return}
   let month='';
-  $('#view').innerHTML=list.map(s=>{
+  $('#view').innerHTML=`<button class="add" style="margin:0 0 6px" data-act="copy-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>نسخ السجل</button>`+list.map(s=>{
     const m=FM.format(pd(s.date));const h=m!==month?`<h3 class="sec">${esc(m)}</h3>`:'';month=m;
     return `${h}<button class="card open" style="margin-bottom:10px" data-act="open" data-v="${esc(s.id)}"><div class="sess-h"><b>${esc(fdate(s.date))}</b><span>${esc(sessMeta(s))}</span></div>${sessList(s)}</button>`}).join('');
 }
@@ -561,16 +609,17 @@ function renderMonth(){
     }
   }
   const head=Array.from({length:nd},(_,i)=>{const d=i+1,k=`${ui.month}-${String(d).padStart(2,'0')}`,wd=pd(k).getDay();
-    return `<th class="${k===t0?'td':''} ${wd===5?'fr':''}" ${k===t0?'id="mtoday"':''}>${d}<small>${WD[wd]}</small></th>`}).join('');
+    return `<span class="c ${k===t0?'td':''} ${wd===5?'fr':''}" ${k===t0?'id="mtoday"':''}>${d}<small>${WD[wd]}</small></span>`}).join('');
   const cells=(map,cls)=>Array.from({length:nd},(_,i)=>{const d=i+1,k=`${ui.month}-${String(d).padStart(2,'0')}`,sid=map.get(d);
-    return `<td class="${k===t0?'td':''}">${sid?`<button class="dot ${cls}" data-act="open" data-v="${esc(sid)}" aria-label="يوم ${d}"></button>`:''}</td>`}).join('');
+    return `<span class="c ${k===t0?'td':''}">${sid?`<button class="dot ${cls}" data-act="open" data-v="${esc(sid)}" aria-label="يوم ${d}"></button>`:''}</span>`}).join('');
   const totals=Object.keys(GROUPS).map(g=>grp[g].size),mx=Math.max(1,...totals),mn=Math.min(...totals);
-  let rows='';
+  let names='',days='',tots='';
+  const row=(label,cls,map,dcls)=>{names+=`<div class="r ${cls}">${esc(label)}</div>`;days+=`<div class="r ${cls}">${cells(map,dcls)}</div>`;tots+=`<div class="r ${cls}">${map.size}</div>`};
   for(const g in GROUPS){
-    rows+=`<tr class="g"><th>${esc(GROUPS[g])}</th>${cells(grp[g],'gd')}<td class="tot">${grp[g].size}</td></tr>`;
-    for(const [n,mp] of [...ex[g]].sort((a,b)=>b[1].size-a[1].size))rows+=`<tr><th class="sub">${esc(n)}</th>${cells(mp,'')}<td class="tot">${mp.size}</td></tr>`;
+    row(GROUPS[g],'g',grp[g],'gd');
+    for(const [n,mp] of [...ex[g]].sort((a,b)=>b[1].size-a[1].size))row(n,'sub',mp,'');
   }
-  rows+=`<tr class="g"><th>الأوبتيكال</th>${cells(card,'cd')}<td class="tot">${card.size}</td></tr>`;
+  row('الأوبتيكال','g',card,'cd');
   const anyD=totals.some(Boolean)||card.size;
   const low=Object.keys(GROUPS).filter((g,i)=>totals[i]===mn).map(g=>GROUPS[g]);
   const bal=Object.keys(GROUPS).map((g,i)=>`<li class="${totals[i]===mn&&anyD?'low':''}"><span>${esc(GROUPS[g])}</span><i><b style="width:${totals[i]/mx*100}%"></b></i><em>${totals[i]}</em></li>`).join('');
@@ -582,9 +631,9 @@ function renderMonth(){
     ${anyD?`<p class="note">${totals.every(x=>x===mn)?'متوازن: كل العضلات بالعدد نفسه من الأيام.':`الأقل: ${esc(low.join('، '))}. ابدأ بها في تمرينك القادم.`}</p>`:'<p class="note">لا تمارين مسجلة في هذا الشهر.</p>'}
   </div>
   <h3 class="sec">جدول الشهر</h3>
-  <div class="mscroll" id="mscroll"><table class="mt"><thead><tr><th class="nmh">التمرين</th>${head}<th class="tot">الأيام</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="mgrid"><div class="mnames"><div class="r h">التمرين</div>${names}</div><div class="mdays" id="mdays"><div class="r h">${head}</div>${days}</div><div class="mtot"><div class="r h">الأيام</div>${tots}</div></div>
   <p class="note" style="margin:8px 4px 0">النقطة تعني أنك أديت التمرين ذلك اليوم. اضغطها لفتح الجلسة.</p>`;
-  const td=$('#mtoday');if(td)setTimeout(()=>td.scrollIntoView({block:'nearest',inline:'center'}),0);
+  const td=$('#mtoday'),md=$('#mdays');if(td&&md)setTimeout(()=>{const r=td.getBoundingClientRect(),c=md.getBoundingClientRect();md.scrollLeft+=r.left+r.width/2-(c.left+c.width/2)},0);
 }
 function nice(x){if(!(x>0))return 1;const p=10**Math.floor(Math.log10(x)),q=x/p;return(q<1.5?1:q<3?2:q<7?5:10)*p}
 function drawChart(fig,ser,bars){
@@ -914,6 +963,9 @@ document.addEventListener('click',async e=>{
     if(r){const snap=JSON.stringify(S);s.deleted=true;closeSheet();
       commit(s,'حُذفت الجلسة',()=>{restore(snap,[s.id]);render()});render()}}
   else if(a==='prog'){ui.prog=v;renderProgress()}
+  else if(a==='copy-open')openCopy();
+  else if(a==='copy-log')copyLog(v);
+  else if(a==='share-log'){try{await navigator.share({text:$('#cptxt').value})}catch(x){}}
   else if(a==='mprev'||a==='mnext'){const [yy,mm]=ui.month.split('-').map(Number);const d=new Date(yy,mm-1+(a==='mnext'?1:-1),1);ui.month=iso(d).slice(0,7);renderMonth()}
   else if(a==='metric'){ui.metric=v;renderProgress()}
   else if(a==='settings')openSettings();
