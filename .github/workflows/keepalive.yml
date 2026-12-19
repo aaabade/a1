@@ -10,6 +10,16 @@ jobs:
     steps:
       - name: Ping database
         run: |
-          curl -fsS -X POST "https://wgvixzfmjgccjsnvzxak.supabase.co/rest/v1/rpc/keepalive" \
+          code=$(curl -sS -o body.txt -w '%{http_code}' -X POST \
+            "https://wgvixzfmjgccjsnvzxak.supabase.co/rest/v1/rpc/keepalive" \
             -H "apikey: sb_publishable_xn6LmU4Oa5PTNgTSmplkuA_bjEL408K" \
-            -H "Content-Type: application/json" -d '{}'
+            -H "Content-Type: application/json" -d '{}') || code=000
+          echo "HTTP $code"; cat body.txt; echo
+          if [ "$code" = "200" ]; then echo "OK: database is awake"; exit 0; fi
+          case "$code" in
+            404) echo "::error::The keepalive() function is missing. Run the keepalive SQL lines in Supabase SQL Editor." ;;
+            401|403) echo "::error::Key rejected or no permission to run keepalive()." ;;
+            000|5*) echo "::error::Project unreachable. It may be paused: open the Supabase dashboard and press Resume project." ;;
+            *) echo "::error::Unexpected response $code" ;;
+          esac
+          exit 1
