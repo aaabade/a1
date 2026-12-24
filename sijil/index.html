@@ -1044,10 +1044,10 @@ function showAuth(){
     <p class="err" id="a-err" role="alert"></p><button class="big" type="submit" ${auth.busy?'disabled':''}>${auth.busy?'جارٍ الإرسال…':'أرسل رابط الدخول'}</button></form>
     <p class="fine">لا كلمات مرور. يصلك رابط دخول على بريدك.</p>`;
   }else{
-    a.innerHTML=`${logo}<h1>تحقق من بريدك</h1><p>أرسلنا رسالة إلى <bdi dir="ltr">${esc(auth.email)}</bdi>. اضغط مطولًا على رابط الدخول في الرسالة واختر «نسخ الرابط»، ثم ارجع هنا واضغط «لصق الرابط».</p>
-    <form id="f-code" novalidate><button class="big" type="button" id="a-paste" ${auth.busy?'disabled':''}>${auth.busy?'جارٍ التحقق…':'لصق الرابط والدخول'}</button>
-    <label for="a-code" style="margin-top:18px">أو الصقه يدويًا هنا</label><input id="a-code" class="lnk" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="https://…">
-    <p class="err" id="a-err" role="alert"></p><button class="mb" style="width:100%" type="submit" ${auth.busy?'disabled':''}>دخول</button></form>
+    a.innerHTML=`${logo}<h1>تحقق من بريدك</h1><p>أرسلنا رسالة إلى <bdi dir="ltr">${esc(auth.email)}</bdi>. اكتب رمز الدخول الذي فيها، أو الصق رابط الدخول.</p>
+    <form id="f-code" novalidate><label for="a-code">رمز الدخول</label><input id="a-code" class="code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="123456">
+    <p class="err" id="a-err" role="alert"></p><button class="big" type="submit" ${auth.busy?'disabled':''}>${auth.busy?'جارٍ التحقق…':'دخول'}</button></form>
+    <button class="link" id="a-paste" type="button">لصق رابط الدخول بدل الرمز</button>
     <button class="link" id="a-resend" ${auth.cool>0?'disabled':''}>${auth.cool>0?`إعادة الإرسال بعد ${auth.cool} ث`:'إعادة إرسال الرسالة'}</button>
     <button class="link" id="a-back">تغيير البريد</button>`;
   }
@@ -1062,13 +1062,13 @@ async function sendLink(){
   let error=null;
   try{({error}=await sb.auth.signInWithOtp({email:auth.email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}}))}catch(e){error=e}
   auth.busy=false;
-  if(error){showAuth();return authErr(/rate|seconds|limit/i.test(error.message||'')?'طلبات كثيرة، انتظر قليلًا ثم أعد المحاولة':'تعذّر الإرسال: '+(error.message||''))}
+  if(error){showAuth();return authErr(/rate|seconds|limit/i.test(error.message||'')?'طلبات كثيرة، انتظر قليلًا ثم أعد المحاولة':/Database error|Signups|not allowed/i.test(error.message||'')?'هذا التطبيق خاص، والتسجيل فيه مغلق.':'تعذّر الإرسال: '+(error.message||''))}
   auth.stage='code';cooldown();showAuth();
 }
 async function verifyCode(raw){
   raw=String(raw??$('#a-code').value).trim();
   const digits=raw.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s/g,'');
-  if(!raw)return authErr('انسخ رابط الدخول من الرسالة أولًا');
+  if(!raw)return authErr('اكتب رمز الدخول من الرسالة');
   auth.busy=true;showAuth();$('#a-code').value=raw;
   let res;
   try{
@@ -1085,7 +1085,7 @@ async function verifyCode(raw){
     }
   }catch(e){res={error:e}}
   auth.busy=false;
-  if(res.error||!res.data?.session){showAuth();$('#a-code').value=raw;return authErr(res.error?.message==='bad'?'هذا ليس رابط الدخول. انسخ الرابط من الرسالة.':'الرابط غير صالح أو انتهت صلاحيته أو استُخدم من قبل. اطلب رسالة جديدة.')}
+  if(res.error||!res.data?.session){showAuth();$('#a-code').value=raw;return authErr(res.error?.message==='bad'?'اكتب الرمز المكوّن من أرقام فقط، أو الصق رابط الدخول كاملًا.':'الرمز أو الرابط غير صحيح أو انتهت صلاحيته. اطلب رسالة جديدة.')}
   enter(res.data.session.user);
 }
 function enter(user){
@@ -1116,7 +1116,7 @@ function render(){
 }
 document.addEventListener('click',async e=>{
   if(e.target.id==='a-resend'){sendLink();return}
-  if(e.target.id==='a-paste'){let x='';try{x=await navigator.clipboard.readText()}catch(er){}if(x)verifyCode(x);else{authErr('تعذّرت قراءة الحافظة، الصق الرابط في الخانة يدويًا');$('#a-code')?.focus()}return}
+  if(e.target.id==='a-paste'){let x='';try{x=await navigator.clipboard.readText()}catch(er){}if(x)verifyCode(x);else{authErr('تعذّرت قراءة الحافظة، الصق الرابط في الخانة يدويًا');const c=$('#a-code');if(c){c.inputMode='url';c.focus()}}return}
   if(e.target.id==='a-back'){auth.stage='email';showAuth();return}
   const b=e.target.closest('[data-act]');if(!b||b.disabled||!S)return;
   const a=b.dataset.act,v=b.dataset.v,id=b.dataset.item;
