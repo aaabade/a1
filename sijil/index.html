@@ -241,6 +241,10 @@ body.out .tabs,body.out .app{display:none}
 .dot::after{content:"";display:block;margin:-10px;width:34px;height:34px}
 .set-sec .mb[disabled]{opacity:.45}
 .set-sec textarea#cptxt{direction:rtl;font:14px/1.5 inherit}
+.warnc{border:2px solid var(--bad);margin-bottom:14px}
+.warnc b{color:var(--bad);font-size:17px}.warnc p{margin:6px 0 10px;font-size:15px;color:var(--ink)}
+.warnc small{display:block;text-align:left;font-size:13px;color:var(--mute);overflow-wrap:anywhere;margin-bottom:10px}
+.warnc .mb{width:100%}
 </style>
 </head>
 <body>
@@ -501,7 +505,9 @@ function renderHome(){
   const rows=names.slice(0,6).map(n=>{const sr=liftSeries(n),a=sr[sr.length-1],b=sr[sr.length-2];const d=b?a.top-b.top:null;
     return `<li><span class="nm">${esc(n)}<br><span class="gp">${b?'مقارنة بالجلسة السابقة':'أول جلسة مسجلة'}</span></span><span style="display:flex;gap:10px;align-items:center"><span class="val">${f(a.top)} <small>كجم</small></span><span class="delta ${d>0?'up':d<0?'dn':''}">${deltaHTML(d)}</span></span></li>`}).join('');
   const e=lastEll();
-  $('#view').innerHTML=`
+  const n0=S.sessions.filter(real).length,unsynced=n0&&(!S.lastSync||pending()>0&&(syncErr||needLogin));
+  const warn=unsynced?`<div class="card warnc" role="alert"><b>بياناتك محفوظة على هذا الجهاز فقط</b><p>${!S.lastSync?'لم تنجح المزامنة مع السحابة ولو مرة واحدة.':'آخر التغييرات لم تُرفع بعد.'} لا تحذف التطبيق ولا تسجّل الخروج حتى يظهر «متزامن». صدّر نسخة احتياطية من ⚙️ للأمان.</p>${syncDetail?`<small dir="ltr">${esc(syncDetail)}</small>`:''}<button class="mb" data-act="settings">فتح الإعدادات</button></div>`:'';
+  $('#view').innerHTML=warn+`
   <section class="hero">
     <p class="d">${esc(fdate(t))}</p>
     <h2>${todayS?'جلسة اليوم مفتوحة':'جاهز للتمرين؟'}</h2>
