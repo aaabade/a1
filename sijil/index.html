@@ -245,6 +245,28 @@ body.out .tabs,body.out .app{display:none}
 .warnc b{color:var(--bad);font-size:17px}.warnc p{margin:6px 0 10px;font-size:15px;color:var(--ink)}
 .warnc small{display:block;text-align:left;font-size:13px;color:var(--mute);overflow-wrap:anywhere;margin-bottom:10px}
 .warnc .mb{width:100%}
+
+.tabs{grid-template-columns:repeat(5,1fr);padding-inline:4px}
+.tabs button{font-size:12px}
+.pchips{margin:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:0;overflow:visible}
+.pchips .chip{min-width:0;padding:0;height:44px}
+.pweek{margin-top:12px;padding:16px}
+.pweek .d{margin:0 0 10px}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pgrid div{background:rgba(255,255,255,.07);border-radius:10px;padding:7px 8px;display:flex;justify-content:space-between;gap:4px;font-size:13px;color:#d6d1e6}
+.pgrid div b{font-weight:600;color:#fff;white-space:nowrap}
+.pgrid div.ok b{color:#9a86ff}
+.pex{background:var(--card);border-radius:18px;padding:14px;margin-bottom:10px;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:start}
+.pn{width:28px;height:28px;border-radius:50%;background:var(--acc-soft);color:var(--acc);display:grid;place-items:center;font-weight:600;font-size:14px}
+.pex>div>b{display:block;font-size:17px;font-weight:600}
+.pex>div>small{display:block;font-size:13px;color:var(--mute)}
+.pex p{margin:6px 0 0;font-size:14px}
+.pex p bdi{white-space:nowrap}
+.swp{height:36px;padding:0 12px;border-radius:10px;background:var(--card2);color:var(--acc);font-size:14px;font-weight:500}
+.tips{margin:0;padding-inline-start:18px;display:grid;gap:8px;font-size:15px}
+.tips b{font-weight:600}
+.ppills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ppills .pill{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -261,6 +283,7 @@ body.out .tabs,body.out .app{display:none}
 </div>
 <nav class="tabs" aria-label="الأقسام">
   <button data-act="tab" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg>الرئيسية</button>
+  <button data-act="tab" data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg>اليوم</button>
   <button data-act="tab" data-v="month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r="1" fill="currentColor"/><circle cx="12" cy="14.5" r="1" fill="currentColor"/></svg>الشهر</button>
   <button data-act="tab" data-v="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></svg>السجل</button>
   <button data-act="tab" data-v="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M5 15l4.5-4.5 3.5 3L19 7"/><path d="M15 7h4v4"/></svg>التطور</button>
@@ -598,6 +621,81 @@ function renderProgress(){
   $('#view').innerHTML=top+`<h3 class="sec">أيام التدريب أسبوعيًا</h3><div class="card"><p class="note" style="margin:0">آخر 8 أسابيع، يبدأ الأسبوع يوم السبت</p>
    <div class="bars">${weeks.map((w,i)=>`<div class="bar ${i===7?'cur':''}"><b>${w.n}</b><i style="height:${Math.max(3,w.n/7*100)}%"></i><span>${esc(FS.format(pd(w.k)))}</span></div>`).join('')}</div></div>`;
 }
+const SHORT={chest:'الصدر',back:'الظهر',legs:'الأرجل',shoulders:'الأكتاف',arms:'الذراع',core:'البطن'};
+const COMPOUND=new Set(['ضغط الصدر','ضغط صدر مائل','ضغط بالدمبل','سحب أمامي','سحب أرضي بالكيبل','تجديف بالدمبل','سحب ظهر بالجهاز','ضغط الأرجل','سكوات','هيب ثرست','لانجز','ضغط الأكتاف']);
+const kind=(name,g)=>g==='core'?2:COMPOUND.has(name)?0:1;
+function prefs(){if(!S.prefs)S.prefs={n:3,days:3,ell:true};return S.prefs}
+function muscleStats(){
+  const t0=today(),ws=weekStart(t0),mon=t0.slice(0,7),st={};
+  for(const g in GROUPS)st[g]={last:null,week:new Set(),month:new Set(),freq:new Map(),lastEx:new Map()};
+  for(const s of sorted().reverse())for(const it of s.items){
+    if(it.type!=='lift'||!it.sets.length||!st[it.group])continue;const m=st[it.group];
+    if(!m.last||s.date>m.last)m.last=s.date;
+    if(weekStart(s.date)===ws)m.week.add(s.date);if(s.date.slice(0,7)===mon)m.month.add(s.date);
+    m.freq.set(it.name,(m.freq.get(it.name)||0)+1);m.lastEx.set(it.name,s.date);
+  }
+  return st;
+}
+function buildPlan(){
+  const p=prefs(),t0=today(),st=muscleStats(),N=p.n,target=p.days>=4?2:1;
+  const maxMon=Math.max(0,...Object.values(st).map(m=>m.month.size));
+  const since=g=>st[g].last?daysBetween(st[g].last,t0):99;
+  const rank=Object.keys(GROUPS).map(g=>({g,score:(target-st[g].week.size)*10+Math.min(since(g),14)+(maxMon-st[g].month.size)*2-(since(g)<2?100:0)})).sort((a,b)=>b.score-a.score);
+  const M=N===1?1:N<=3?2:3,off=(ui.planOff||0)%6;
+  const groups=[...rank.slice(off),...rank.slice(0,off)].slice(0,M).map(x=>x.g);
+  const counts=groups.map(()=>0);for(let i=0;i<N;i++)counts[i%M]++;
+  const items=[];
+  groups.forEach((g,gi)=>{
+    const done=[...st[g].freq.keys()],cands=[...done.sort((a,b)=>st[g].freq.get(b)-st[g].freq.get(a)),...S.ex[g].filter(n=>!st[g].freq.has(n))];
+    const ordered=[...cands.filter(n=>kind(n,g)===0),...cands.filter(n=>kind(n,g)!==0)];
+    const picks=[];for(const n of ordered){if(picks.length>=counts[gi])break;if(!picks.includes(n))picks.push(n)}
+    if(counts[gi]>=2&&!picks.some(n=>kind(n,g)!==0)){const iso=cands.find(n=>kind(n,g)!==0&&!picks.includes(n));if(iso)picks[picks.length-1]=iso}
+    picks.forEach(n=>items.push({name:n,group:g,gi}));
+  });
+  items.sort((a,b)=>kind(a.name,a.group)-kind(b.name,b.group)||a.gi-b.gi);
+  ui.plan={groups,items,since:Object.fromEntries(groups.map(g=>[g,since(g)]))};
+}
+function candidatesFor(g){const st=muscleStats()[g];return [...[...st.freq.keys()].sort((a,b)=>st.freq.get(b)-st.freq.get(a)),...S.ex[g].filter(n=>!st.freq.has(n))]}
+function lastSetsText(name){
+  const p=prevLift(name,null);if(!p)return '<p>لم تسجله من قبل</p>';
+  return `<p>آخر مرة (${esc(FS.format(pd(p.date)))}):</p><div class="pills ppills">${pillSets(p.sets)}</div>`;
+}
+function renderToday(){
+  const p=prefs();if(!ui.plan)buildPlan();
+  const st=muscleStats(),t0=today(),ws=weekStart(t0),target=p.days>=4?2:1;
+  const daysDone=new Set(live().filter(s=>real(s)&&weekStart(s.date)===ws).map(s=>s.date)).size;
+  const chips=(act,val,max)=>Array.from({length:max},(_,i)=>`<button class="chip" data-act="${act}" data-v="${i+1}" aria-pressed="${val===i+1}">${i+1}</button>`).join('');
+  const grid=Object.keys(GROUPS).map(g=>{const n=st[g].week.size;return `<div class="${n>=target?'ok':''}"><span>${esc(SHORT[g])}</span><b>${n} / ${target}</b></div>`}).join('');
+  const why=ui.plan.groups.map(g=>{const d=ui.plan.since[g];return `${GROUPS[g]} (${d>=99?'لم تتمرنها بعد':d===0?'اليوم':d===1?'أمس':d===2?'قبل يومين':d<=10?`قبل ${d} أيام`:`قبل ${d} يومًا`})`}).join('، ');
+  const ex=ui.plan.items.map((it,i)=>{const k=kind(it.name,it.group);
+    return `<div class="pex"><span class="pn">${i+1}</span><div><b>${esc(it.name)}</b><small>${esc(GROUPS[it.group])} · ${k===0?'مركّب · راحة 2–3 دقائق':k===1?'عزل · راحة 60–90 ثانية':'جذع · في آخر الجلسة'}</small>${lastSetsText(it.name)}</div><button class="swp" data-act="pswap" data-v="${i}">تبديل</button></div>`}).join('');
+  const e=lastEll();
+  $('#view').innerHTML=`
+  <div class="card"><p class="note" style="margin:0 0 6px">كم تمرين اليوم؟</p><div class="chips pchips">${chips('pn',p.n,6)}</div>
+   <p class="note" style="margin:12px 0 6px">كم يوم تنوي التمرّن هذا الأسبوع؟</p><div class="chips pchips">${chips('pdays',p.days,6)}</div></div>
+  <div class="hero pweek"><p class="d">هذا الأسبوع: تمرنت ${esc(pl(daysDone,W_DAY))} · نويت ${esc(pl(p.days,W_DAY))}<br>الهدف ${target===2?'مرتان':'مرة'} لكل عضلة</p><div class="pgrid">${grid}</div></div>
+  <h3 class="sec">مقترح لك <button data-act="pagain">اقتراح آخر</button></h3>
+  <p class="note" style="margin:-4px 4px 10px">${esc(why)}</p>
+  ${ex}
+  ${p.ell?`<div class="pex"><span class="pn">+</span><div><b>الأوبتيكال بعد الأوزان</b><small>5 دقائق إحماء خفيف قبل الأوزان</small><p>${e?`آخر مرة: ${f(e.min)} دقيقة · مستوى ${f(e.level)}`:'لم تسجله من قبل'}</p></div><button class="swp" data-act="pell">إخفاء</button></div>`:`<button class="add" data-act="pell" style="margin-bottom:10px">${ICON_PLUS}أضف الأوبتيكال</button>`}
+  <button class="big" data-act="pstart" style="margin-top:6px">${ICON_PLUS}ابدأ بهذه الخطة</button>
+  <p class="note" style="margin:8px 4px 0">اقتراح فقط: بدّل أي تمرين أو اطلب اقتراحًا آخر، وتستطيع إضافة غيره أثناء الجلسة.</p>
+  <h3 class="sec">نصائح</h3>
+  <div class="card"><ul class="tips">
+   <li><b>المركّب أولًا:</b> التمارين متعددة المفاصل قبل العزل، لأن التمرين الأول يُرفع فيه وزن وتكرارات أكثر (توصية الكلية الأمريكية للطب الرياضي).</li>
+   <li><b>العضلة الأقل أولًا:</b> ابدأ بالعضلة التي تحتاج تعويضًا وأنت في كامل طاقتك.</li>
+   <li><b>48 ساعة راحة</b> على الأقل قبل تمرين العضلة نفسها مرة أخرى.</li>
+   <li><b>مرتان أسبوعيًا لكل عضلة</b> أفضل لنموها من مرة واحدة (مراجعة Schoenfeld وزملائه 2016). إن كانت أيامك قليلة فمرة واحدة على الأقل.</li>
+   <li><b>الأوبتيكال بعد الأوزان</b> حتى لا يستنزف طاقتك، مع إحماء خفيف قبلها.</li>
+  </ul></div>`;
+}
+function startPlan(){
+  const t0=today();let s=sorted().find(x=>x.date===t0);
+  if(!s){s={id:uid(),date:t0,created:Date.now(),updated:Date.now(),deleted:false,items:[],dirty:true};S.sessions.push(s)}
+  for(const it of ui.plan.items)if(!s.items.some(i=>i.type==='lift'&&i.name===it.name))s.items.push({id:uid(),type:'lift',name:it.name,group:it.group,sets:[]});
+  if(prefs().ell&&!s.items.some(i=>i.type==='ell'))s.items.push({id:uid(),type:'ell',min:null,level:null});
+  touch(s);saveLocal();scheduleSync();openSession(s.id);
+}
 const WD=['ح','ن','ث','ر','خ','ج','س'];
 function renderMonth(){
   const t0=today();if(!ui.month)ui.month=t0.slice(0,7);
@@ -927,9 +1025,9 @@ async function logout(){
 function render(){
   if(!S)return;
   document.querySelectorAll('.tabs button').forEach(b=>{if(b.dataset.v===ui.tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
-  $('#ttl').textContent=ui.tab==='history'?'السجل':ui.tab==='progress'?'التطور':ui.tab==='month'?'الشهر':'سجل تماريني';
+  $('#ttl').textContent=ui.tab==='history'?'السجل':ui.tab==='progress'?'التطور':ui.tab==='month'?'الشهر':ui.tab==='today'?'تمرين اليوم':'سجل تماريني';
   if(ui.tab!=='progress')progRO.disconnect();
-  ui.tab==='history'?renderHistory():ui.tab==='progress'?renderProgress():ui.tab==='month'?renderMonth():renderHome();
+  ui.tab==='history'?renderHistory():ui.tab==='progress'?renderProgress():ui.tab==='month'?renderMonth():ui.tab==='today'?renderToday():renderHome();
   renderSync();
 }
 document.addEventListener('click',async e=>{
@@ -939,7 +1037,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b||b.disabled||!S)return;
   const a=b.dataset.act,v=b.dataset.v,id=b.dataset.item;
   const s=ui.open?sess(ui.open):null;
-  if(a==='tab'){ui.tab=v;try{history.replaceState(null,'','#'+v)}catch(x){}render();window.scrollTo(0,0)}
+  if(a==='tab'){ui.tab=v;if(v==='today')ui.plan=null;try{history.replaceState(null,'','#'+v)}catch(x){}render();window.scrollTo(0,0)}
   else if(a==='start')startSession();
   else if(a==='open')openSession(v);
   else if(a==='close')closeSession();
@@ -972,6 +1070,12 @@ document.addEventListener('click',async e=>{
   else if(a==='copy-open')openCopy();
   else if(a==='copy-log')copyLog(v);
   else if(a==='share-log'){try{await navigator.share({text:$('#cptxt').value})}catch(x){}}
+  else if(a==='pn'){prefs().n=+v;ui.plan=null;saveLocal();renderToday()}
+  else if(a==='pdays'){prefs().days=+v;ui.plan=null;saveLocal();renderToday()}
+  else if(a==='pagain'){ui.planOff=(ui.planOff||0)+1;buildPlan();renderToday()}
+  else if(a==='pell'){prefs().ell=!prefs().ell;saveLocal();renderToday()}
+  else if(a==='pswap'){const it=ui.plan.items[+v],c=candidatesFor(it.group).filter(n=>n===it.name||!ui.plan.items.some(x=>x.name===n));if(c.length>1){it.name=c[(c.indexOf(it.name)+1)%c.length];renderToday()}else toast('لا يوجد تمرين آخر لهذه العضلة')}
+  else if(a==='pstart')startPlan();
   else if(a==='mprev'||a==='mnext'){const [yy,mm]=ui.month.split('-').map(Number);const d=new Date(yy,mm-1+(a==='mnext'?1:-1),1);ui.month=iso(d).slice(0,7);renderMonth()}
   else if(a==='metric'){ui.metric=v;renderProgress()}
   else if(a==='settings')openSettings();
@@ -1007,7 +1111,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.matches('.stp input')){e.preventDefault();const id=e.target.dataset.item,s=sess(ui.open),it=s.items.find(i=>i.id===id);it.type==='ell'?saveEll(id):logSet(id)}
   if(e.key==='Escape'){if($('#modal').classList.contains('on'))return;if(ui.pk)closePk();else if(ui.open)closeSession()}
 });
-window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['home','month','history','progress'].includes(h)&&h!==ui.tab){ui.tab=h;render()}});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['home','today','month','history','progress'].includes(h)&&h!==ui.tab){ui.tab=h;render()}});
 window.addEventListener('online',()=>{renderSync();scheduleSync(100)});
 window.addEventListener('offline',renderSync);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S)scheduleSync(100)});
@@ -1015,7 +1119,7 @@ setInterval(()=>{if(S&&online()&&!syncing)sync()},60000);
 
 /* ---------- boot ---------- */
 (async()=>{
-  const h0=location.hash.slice(1);if(['month','history','progress'].includes(h0))ui.tab=h0;
+  const h0=location.hash.slice(1);if(['today','month','history','progress'].includes(h0))ui.tab=h0;
   if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('./sw.js')}catch(e){}}
   if(!sb){
     const u=lsGet('sijil-last-uid');
