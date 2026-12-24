@@ -267,6 +267,24 @@ body.out .tabs,body.out .app{display:none}
 .tips b{font-weight:600}
 .ppills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .ppills .pill{white-space:nowrap}
+
+.bkc{display:flex;flex-direction:column;gap:10px;margin-bottom:14px;border:1.5px solid color-mix(in srgb,var(--acc) 45%,transparent)}
+.bkc b{font-size:16px}.bkc p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.biocard .bh{display:flex;justify-content:space-between;align-items:center}
+.biocard>b,.biocard .bh b{font-size:18px;font-weight:600}
+.bstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.bstats div{background:var(--card2);border-radius:12px;padding:8px;text-align:center}
+.bstats span{display:block;font-size:13px;color:var(--mute)}
+.bstats b{font-size:20px;font-weight:700}
+.recs li{line-height:1.6}
+.rbar{display:block;height:8px;border-radius:4px;background:var(--card2);margin:6px 0;overflow:hidden}
+.rbar i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.biof .bl{display:block;font-size:14px;color:var(--mute);margin:0 2px 6px}
+.bchips{flex-wrap:wrap;margin:0 0 14px;padding:0;overflow:visible}
+.b2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
+.b2 label{font-size:14px;color:var(--mute)}
+.b2 input{display:block;width:100%;height:50px;margin-top:5px;border-radius:14px;border:1px solid var(--line);background:var(--card2);padding:0 12px;font-size:18px;color:var(--ink);text-align:center}
+.biof .err{margin:0 2px 10px}
 </style>
 </head>
 <body>
@@ -464,6 +482,9 @@ function mergeEx(p){
   const rex=p.ex&&typeof p.ex==='object'?p.ex:{};let extra=false;
   for(const g in DEF){const r=Array.isArray(rex[g])?rex[g].filter(x=>typeof x==='string'):[];
     const u=[...new Set([...S.ex[g],...r])];if(u.length!==r.length)extra=true;S.ex[g]=u}
+  const rb=rex._bio&&typeof rex._bio==='object'?rex._bio:null,lb=S.ex._bio||null;
+  if(rb&&(!lb||(+rb.u||0)>(+lb.u||0)))S.ex._bio=rb;
+  else if(lb&&(!rb||(+lb.u||0)>(+rb.u||0)))extra=true;
   if(extra){S.profileDirty=true;S.exUpdated=Date.now()}
 }
 
@@ -530,7 +551,9 @@ function renderHome(){
   const e=lastEll();
   const n0=S.sessions.filter(real).length,unsynced=n0&&(!S.lastSync||pending()>0&&(syncErr||needLogin));
   const warn=unsynced?`<div class="card warnc" role="alert"><b>بياناتك محفوظة على هذا الجهاز فقط</b><p>${!S.lastSync?'لم تنجح المزامنة مع السحابة ولو مرة واحدة.':'آخر التغييرات لم تُرفع بعد.'} لا تحذف التطبيق ولا تسجّل الخروج حتى يظهر «متزامن». صدّر نسخة احتياطية من ⚙️ للأمان.</p>${syncDetail?`<small dir="ltr">${esc(syncDetail)}</small>`:''}<button class="mb" data-act="settings">فتح الإعدادات</button></div>`:'';
-  $('#view').innerHTML=warn+`
+  const lb=prefs().lastBackup||0,dueB=n0&&!unsynced&&Date.now()-lb>7*864e5;
+  const bk=dueB?`<div class="card bkc"><div><b>نسختك الاحتياطية الأسبوعية</b><p>${lb?`آخر نسخة ${esc(ago(iso(new Date(lb))))}`:'لم تحفظ نسخة بعد'}. احفظها في «الملفات» لتبقى بياناتك في مكانين.</p></div><button class="mb pri" data-act="export">حفظ نسخة الآن</button></div>`:'';
+  $('#view').innerHTML=warn+bk+`
   <section class="hero">
     <p class="d">${esc(fdate(t))}</p>
     <h2>${todayS?'جلسة اليوم مفتوحة':'جاهز للتمرين؟'}</h2>
@@ -618,10 +641,68 @@ function renderProgress(){
     </div>`;
     setTimeout(()=>{const fig=$('#fig');if(!fig)return;fig._draw=()=>drawChart(fig,ser,isE);progRO.observe(fig)},0);
   }else top='<div class="card empty">سجّل تمرينًا لتظهر رسوم التطور.</div>';
-  $('#view').innerHTML=top+`<h3 class="sec">أيام التدريب أسبوعيًا</h3><div class="card"><p class="note" style="margin:0">آخر 8 أسابيع، يبدأ الأسبوع يوم السبت</p>
+  $('#view').innerHTML=bioHTML()+`<h3 class="sec">تطور التمارين</h3>`+top+`<h3 class="sec">أيام التدريب أسبوعيًا</h3><div class="card"><p class="note" style="margin:0">آخر 8 أسابيع، يبدأ الأسبوع يوم السبت</p>
    <div class="bars">${weeks.map((w,i)=>`<div class="bar ${i===7?'cur':''}"><b>${w.n}</b><i style="height:${Math.max(3,w.n/7*100)}%"></i><span>${esc(FS.format(pd(w.k)))}</span></div>`).join('')}</div></div>`;
 }
 const SHORT={chest:'الصدر',back:'الظهر',legs:'الأرجل',shoulders:'الأكتاف',arms:'الذراع',core:'البطن'};
+const GOALS={fitness:'لياقة عامة',endurance:'تحمّل',strength:'قوة وعضل',weight:'تخفيف وزن'};
+const bio=()=>S.ex._bio||null;
+const lastW=b=>b&&Array.isArray(b.w)&&b.w.length?[...b.w].sort((x,y)=>x.d.localeCompare(y.d)).pop():null;
+function openBio(){
+  ui.pk='bio';const b=bio()||{},w=lastW(b);
+  const ch=(name,val,opts)=>`<div class="chips bchips">${Object.entries(opts).map(([k,l])=>`<button type="button" class="chip" data-act="bpick" data-f="${name}" data-v="${k}" aria-pressed="${val===k}">${l}</button>`).join('')}</div>`;
+  openPk(`<h3>ملفي الحيوي</h3><form id="biof" class="biof" novalidate>
+   <span class="bl">الجنس</span>${ch('sex',b.sex,{m:'ذكر',f:'أنثى'})}
+   <div class="b2"><label>سنة الميلاد<input id="b-by" inputmode="numeric" value="${esc(b.by||'')}" placeholder="1985"></label>
+   <label>الطول (سم)<input id="b-h" inputmode="decimal" value="${esc(b.h||'')}" placeholder="175"></label></div>
+   <div class="b2"><label>وزنك اليوم (كجم)<input id="b-w" inputmode="decimal" value="${esc(w&&w.d===today()?w.kg:'')}" placeholder="${esc(w?w.kg:'80')}"></label>
+   <label>نبض الراحة (اختياري)<input id="b-r" inputmode="numeric" value="${esc(b.rhr||'')}" placeholder="65"></label></div>
+   <p class="note" style="margin:-2px 2px 12px">نبض الراحة: قِسه صباحًا قبل النهوض، أو من تطبيق الصحة في الآيفون.</p>
+   <span class="bl">هدفك</span>${ch('goal',b.goal,GOALS)}
+   <p class="err" id="b-err" role="alert"></p>
+   <button class="big" type="submit">حفظ</button></form>`);
+  ui.bdraft={sex:b.sex||null,goal:b.goal||null};
+}
+function saveBio(){
+  const by=num($('#b-by').value),h=num($('#b-h').value),wv=$('#b-w').value.trim()?num($('#b-w').value):null,r=$('#b-r').value.trim()?num($('#b-r').value):null,y=new Date().getFullYear();
+  const err=m=>{$('#b-err').textContent=m};
+  if(!ui.bdraft.sex)return err('اختر الجنس');
+  if(!(by>=y-100&&by<=y-12&&Number.isInteger(by)))return err('اكتب سنة الميلاد بأربعة أرقام، مثل 1985');
+  if(!(h>=120&&h<=230))return err('الطول بالسنتيمتر بين 120 و230');
+  if(wv!==null&&!(wv>=30&&wv<=300))return err('الوزن بالكيلوجرام بين 30 و300');
+  if(r!==null&&!(r>=35&&r<=120&&Number.isInteger(r)))return err('نبض الراحة عدد بين 35 و120');
+  const old=bio()||{},ws=Array.isArray(old.w)?old.w.filter(x=>x.d!==today()):[];
+  if(wv!==null)ws.push({d:today(),kg:wv});
+  if(!ws.length)return err('اكتب وزنك');
+  S.ex._bio={u:Date.now(),sex:ui.bdraft.sex,by,h,rhr:r,goal:ui.bdraft.goal||'fitness',w:ws};
+  S.profileDirty=true;S.exUpdated=Date.now();saveLocal();scheduleSync();closePk();toast('حُفظ ملفك الحيوي');if(ui.tab==='progress')renderProgress();
+}
+function bioHTML(){
+  const b=bio();
+  if(!b)return `<div class="card biocard"><b>ملفي الحيوي</b><p class="note" style="margin:4px 0 12px">أضف عمرك وطولك ووزنك لتحصل على نطاقات نبض للأوبتيكال وتوصيات للياقة والتحمل مبنية على تمارينك.</p><button class="mb pri" data-act="bio" style="width:100%">إضافة معلوماتي</button></div>`;
+  const y=new Date().getFullYear(),age=y-b.by,w=lastW(b),hm=Math.round(208-0.7*age);
+  const z=b.rhr?[Math.round(b.rhr+0.6*(hm-b.rhr)),Math.round(b.rhr+0.7*(hm-b.rhr))]:[Math.round(hm*0.6),Math.round(hm*0.7)];
+  const hi=b.rhr?Math.round(b.rhr+0.85*(hm-b.rhr)):Math.round(hm*0.85);
+  const bmi=w?w.kg/((b.h/100)**2):null,bmiT=bmi==null?'':bmi<18.5?'أقل من الطبيعي':bmi<25?'طبيعي':bmi<30?'زيادة وزن':'سمنة';
+  const t0=today(),ws=weekStart(t0);
+  const cardio=live().filter(s=>weekStart(s.date)===ws).reduce((a,s)=>a+s.items.filter(i=>i.type==='ell'&&i.min!=null).reduce((x,i)=>x+i.min,0),0);
+  const liftDays=new Set(live().filter(s=>weekStart(s.date)===ws&&s.items.some(i=>i.type==='lift'&&i.sets.length)).map(s=>s.date)).size;
+  const ell=ellSeries().slice(-4),avg=ell.length?ell.reduce((a,x)=>a+x.min,0)/ell.length:0,lvl=ell.length?Math.max(...ell.map(x=>x.level)):0;
+  const left=Math.max(0,150-cardio);
+  const ws2=Array.isArray(b.w)?[...b.w].sort((x,y)=>x.d.localeCompare(y.d)):[];const dW=ws2.length>1?ws2[ws2.length-1].kg-ws2[0].kg:null;
+  const goalLine={endurance:'للتحمّل: 3 إلى 5 جلسات كارديو أسبوعيًا، معظمها في المنطقة 2، وجلسة واحدة أطول من غيرها.',fitness:'للياقة العامة: 150 دقيقة كارديو معتدل أسبوعيًا، وتمارين قوة يومين على الأقل.',strength:'للقوة: مرّن كل عضلة مرتين أسبوعيًا، واجعل الكارديو قصيرًا بعد الأوزان.',weight:'لتخفيف الوزن: 150 إلى 300 دقيقة كارديو أسبوعيًا مع تمارين القوة للحفاظ على العضل.'}[b.goal]||'';
+  return `<div class="card biocard"><div class="bh"><b>ملفي الحيوي</b><button class="swp" data-act="bio">تعديل</button></div>
+   <div class="bstats"><div><span>العمر</span><b>${age}</b></div><div><span>الطول</span><b>${f(b.h)}</b></div><div><span>الوزن</span><b>${w?f(w.kg):'—'}</b></div><div><span>BMI</span><b>${bmi?f(Math.round(bmi*10)/10):'—'}</b></div></div>
+   ${bmi?`<p class="note" style="margin:8px 0 0">مؤشر كتلة الجسم: ${bmiT}. لا يميّز بين العضل والدهون، فاعتبره تقديرًا.${dW!=null?` تغيّر وزنك <bdi dir="ltr">${dW>0?'+':dW<0?'−':''}${f(Math.abs(Math.round(dW*10)/10))}</bdi> كجم منذ ${esc(FS.format(pd(ws2[0].d)))}.`:''}</p>`:''}</div>
+  <h3 class="sec">توصيات اللياقة والتحمل</h3>
+  <div class="card"><ul class="tips recs">
+   <li><b>نبض الأوبتيكال (المنطقة 2): ${z[0]}–${z[1]} نبضة/دقيقة.</b> هذا نطاق بناء التحمّل: تستطيع الكلام بجمل قصيرة. أقصى نبض تقديري لعمرك ${hm}${b.rhr?'، والنطاق محسوب من نبض راحتك':''}. لا تتجاوز ${hi} إلا في فترات قصيرة.</li>
+   <li><b>كارديو هذا الأسبوع: ${f(cardio)} من 150 دقيقة.</b><span class="rbar"><i style="width:${Math.min(100,cardio/150*100)}%"></i></span>${left?`باقي ${f(left)} دقيقة، مثلًا ${Math.ceil(left/30)>1?`${Math.ceil(left/30)} جلسات من 30 دقيقة`:'جلسة واحدة'}.`:'حققت توصية منظمة الصحة العالمية هذا الأسبوع.'}</li>
+   <li><b>تطوير التحمّل:</b> ${!ell.length?'ابدأ بـ 20 دقيقة على مستوى مريح.':avg<30?`متوسط جلساتك الأخيرة ${f(Math.round(avg))} دقيقة. زِد 5 دقائق كل أسبوع حتى تصل 30–40 دقيقة.`:`متوسط جلساتك ${f(Math.round(avg))} دقيقة على المستوى ${f(lvl)}. ارفع المقاومة مستوى واحدًا مع إبقاء نبضك في المنطقة 2.`}</li>
+   <li><b>تمارين القوة: ${pl(liftDays,W_DAY)} هذا الأسبوع.</b> التوصية يومان على الأقل لكل عضلات الجسم.</li>
+   ${goalLine?`<li><b>هدفك (${esc(GOALS[b.goal])}):</b> ${goalLine.split(': ')[1]||goalLine}</li>`:''}
+  </ul><p class="note" style="margin:10px 0 0">إرشادات عامة من منظمة الصحة العالمية والكلية الأمريكية للطب الرياضي، وأقصى النبض بمعادلة Tanaka. ليست نصيحة طبية. إذا كانت لديك حالة في القلب أو الضغط فاستشر طبيبك أولًا.</p></div>`;
+}
 const COMPOUND=new Set(['ضغط الصدر','ضغط صدر مائل','ضغط بالدمبل','سحب أمامي','سحب أرضي بالكيبل','تجديف بالدمبل','سحب ظهر بالجهاز','ضغط الأرجل','سكوات','هيب ثرست','لانجز','ضغط الأكتاف']);
 const kind=(name,g)=>g==='core'?2:COMPOUND.has(name)?0:1;
 function prefs(){if(!S.prefs)S.prefs={n:3,days:3,ell:true};return S.prefs}
@@ -911,13 +992,15 @@ async function doExport(){
   const data=backupJSON(),name=`sijil-tamarini-${today()}.json`;
   try{
     const file=new File([data],name,{type:'application/json'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'نسخة سجل تماريني'});return}catch(e){if(e.name==='AbortError')return}}
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'نسخة سجل تماريني'});backedUp();return}catch(e){if(e.name==='AbortError')return}}
     const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();
     setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
   }catch(e){}
+  if(!$('#expbox'))openSettings();
   $('#expbox').innerHTML='<p style="margin-top:6px">إن لم يُحفظ الملف، انسخ النص التالي واحفظه في الملاحظات:</p><textarea readonly id="exptxt"></textarea><button class="mb" data-act="copy">نسخ</button>';
   $('#exptxt').value=data;
 }
+function backedUp(){prefs().lastBackup=Date.now();saveLocal();toast('حُفظت النسخة الاحتياطية');if(ui.tab==='home')render()}
 function clean(o){
   if(!o||!Array.isArray(o.sessions))return null;
   const ok=v=>typeof v==='number'&&isFinite(v)&&v>=0;
@@ -931,7 +1014,7 @@ function clean(o){
     }
     ses.push({id:s.id,date:s.date,created:+s.created||Date.now(),updated:0,deleted:false,items});
   }
-  const ex={};for(const g in DEF)ex[g]=[...new Set([...DEF[g],...((o.ex&&Array.isArray(o.ex[g]))?o.ex[g].filter(x=>typeof x==='string').map(x=>x.slice(0,40)):[])])];
+  const ex={};if(o.ex&&o.ex._bio&&typeof o.ex._bio==='object')ex._bio=o.ex._bio;for(const g in DEF)ex[g]=[...new Set([...DEF[g],...((o.ex&&Array.isArray(o.ex[g]))?o.ex[g].filter(x=>typeof x==='string').map(x=>x.slice(0,40)):[])])];
   return{ex,sessions:ses};
 }
 async function doImport(file){
@@ -942,7 +1025,8 @@ async function doImport(file){
   const snap=JSON.stringify(S),ids=new Set(o.sessions.map(s=>s.id));
   if(v==='replace')for(const s of S.sessions)if(!ids.has(s.id)&&!s.deleted){s.deleted=true;touch(s)}
   for(const s of o.sessions){const i=S.sessions.findIndex(x=>x.id===s.id);touch(s);if(i<0)S.sessions.push(s);else S.sessions[i]=s}
-  for(const g in o.ex)S.ex[g]=[...new Set([...(v==='replace'?[]:S.ex[g]),...o.ex[g]])];
+  for(const g in DEF)S.ex[g]=[...new Set([...(v==='replace'?[]:S.ex[g]),...o.ex[g]])];
+  if(o.ex._bio&&(!S.ex._bio||(+o.ex._bio.u||0)>(+S.ex._bio.u||0)))S.ex._bio=o.ex._bio;
   S.profileDirty=true;S.exUpdated=Date.now();
   closePk();commit(null,'تمت الاستعادة',()=>{restore(snap);render()});render();
 }
@@ -1076,6 +1160,8 @@ document.addEventListener('click',async e=>{
   else if(a==='pell'){prefs().ell=!prefs().ell;saveLocal();renderToday()}
   else if(a==='pswap'){const it=ui.plan.items[+v],c=candidatesFor(it.group).filter(n=>n===it.name||!ui.plan.items.some(x=>x.name===n));if(c.length>1){it.name=c[(c.indexOf(it.name)+1)%c.length];renderToday()}else toast('لا يوجد تمرين آخر لهذه العضلة')}
   else if(a==='pstart')startPlan();
+  else if(a==='bio')openBio();
+  else if(a==='bpick'){ui.bdraft[b.dataset.f]=v;b.parentElement.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b))}
   else if(a==='mprev'||a==='mnext'){const [yy,mm]=ui.month.split('-').map(Number);const d=new Date(yy,mm-1+(a==='mnext'?1:-1),1);ui.month=iso(d).slice(0,7);renderMonth()}
   else if(a==='metric'){ui.metric=v;renderProgress()}
   else if(a==='settings')openSettings();
@@ -1084,7 +1170,7 @@ document.addEventListener('click',async e=>{
   else if(a==='logout')logout();
   else if(a==='export')doExport();
   else if(a==='import')$('#imp').click();
-  else if(a==='copy'){try{await navigator.clipboard.writeText($('#exptxt').value);toast('نُسخت النسخة الاحتياطية')}catch(x){$('#exptxt').select();toast('حدّد النص وانسخه يدويًا')}}
+  else if(a==='copy'){try{await navigator.clipboard.writeText($('#exptxt').value);backedUp()}catch(x){$('#exptxt').select();toast('حدّد النص وانسخه يدويًا')}}
 });
 document.addEventListener('input',e=>{
   const t=e.target;
@@ -1100,9 +1186,10 @@ document.addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.id==='f-email'){auth.email=$('#a-email').value.trim();sendLink();return}
   if(e.target.id==='f-code'){verifyCode();return}
+  if(e.target.id==='biof'){saveBio();return}
   if(e.target.id!=='newex')return;
   const n=$('#newname').value.trim().replace(/\s+/g,' ').slice(0,40);if(!n)return $('#newname').focus();
-  const g=Object.keys(S.ex).find(k=>S.ex[k].includes(n));
+  const g=Object.keys(GROUPS).find(k=>S.ex[k].includes(n));
   const s=sess(ui.open);if(s.items.some(i=>i.type==='lift'&&i.name===n)){toast('التمرين موجود في الجلسة');return}
   if(g)ui.grp=g;else{S.ex[ui.grp].push(n);S.profileDirty=true;S.exUpdated=Date.now()}
   addLift(n);scheduleSync();toast(g?'التمرين موجود في القائمة وأُضيف':'أُضيف التمرين إلى القائمة');
